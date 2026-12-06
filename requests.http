@@ -1,0 +1,197 @@
+### Variáveis
+@host = http://localhost:8080
+@auth = Basic YXZhbGlhZG9yOnNlbmFpMTIz
+
+### 1. Status (público, sem autenticação)
+GET {{host}}/status
+
+### Sem credenciais -> 401
+GET {{host}}/salas
+
+### 2. Cadastrar sala -> 201
+POST {{host}}/salas
+Authorization: {{auth}}
+Content-Type: application/json
+
+{
+  "nome": "Sala de Reuniões 1",
+  "localizacao": "Bloco A - Segundo andar",
+  "capacidade": 12,
+  "ativa": true
+}
+
+### Cadastrar sala inativa (será a de id 2)
+POST {{host}}/salas
+Authorization: {{auth}}
+Content-Type: application/json
+
+{
+  "nome": "Auditório Principal",
+  "localizacao": "Bloco B - Térreo",
+  "capacidade": 80,
+  "ativa": false
+}
+
+### 3. Listar salas
+GET {{host}}/salas
+Authorization: {{auth}}
+
+### 4. Buscar sala por id
+GET {{host}}/salas/1
+Authorization: {{auth}}
+
+### Sala inexistente -> 404
+GET {{host}}/salas/999
+Authorization: {{auth}}
+
+### 5. Cadastrar reserva válida -> 201
+POST {{host}}/reservas
+Authorization: {{auth}}
+Content-Type: application/json
+
+{
+  "responsavel": "Maria da Silva",
+  "emailResponsavel": "maria.silva@email.com",
+  "quantidadeParticipantes": 10,
+  "dataHoraInicio": "2026-12-10T14:00:00",
+  "dataHoraFim": "2026-12-10T16:00:00",
+  "finalidade": "Reunião de planejamento",
+  "salaId": 1
+}
+
+### Conflito (15h-17h cruza com 14h-16h) -> 409
+POST {{host}}/reservas
+Authorization: {{auth}}
+Content-Type: application/json
+
+{
+  "responsavel": "João",
+  "emailResponsavel": "joao@email.com",
+  "quantidadeParticipantes": 5,
+  "dataHoraInicio": "2026-12-10T15:00:00",
+  "dataHoraFim": "2026-12-10T17:00:00",
+  "finalidade": "Treinamento",
+  "salaId": 1
+}
+
+### Sem conflito (16h-18h encosta, mas não cruza) -> 201
+POST {{host}}/reservas
+Authorization: {{auth}}
+Content-Type: application/json
+
+{
+  "responsavel": "João",
+  "emailResponsavel": "joao@email.com",
+  "quantidadeParticipantes": 5,
+  "dataHoraInicio": "2026-12-10T16:00:00",
+  "dataHoraFim": "2026-12-10T18:00:00",
+  "finalidade": "Treinamento",
+  "salaId": 1
+}
+
+### Capacidade excedida -> 422
+POST {{host}}/reservas
+Authorization: {{auth}}
+Content-Type: application/json
+
+{
+  "responsavel": "Ana",
+  "emailResponsavel": "ana@email.com",
+  "quantidadeParticipantes": 50,
+  "dataHoraInicio": "2026-12-11T10:00:00",
+  "dataHoraFim": "2026-12-11T11:00:00",
+  "finalidade": "Palestra",
+  "salaId": 1
+}
+
+### Sala inativa -> 422
+POST {{host}}/reservas
+Authorization: {{auth}}
+Content-Type: application/json
+
+{
+  "responsavel": "Ana",
+  "emailResponsavel": "ana@email.com",
+  "quantidadeParticipantes": 10,
+  "dataHoraInicio": "2026-12-11T10:00:00",
+  "dataHoraFim": "2026-12-11T11:00:00",
+  "finalidade": "Palestra",
+  "salaId": 2
+}
+
+### Dados inválidos (e-mail ruim, início depois do fim, campos vazios) -> 400
+POST {{host}}/reservas
+Authorization: {{auth}}
+Content-Type: application/json
+
+{
+  "responsavel": "",
+  "emailResponsavel": "nao-e-email",
+  "quantidadeParticipantes": 0,
+  "dataHoraInicio": "2026-12-11T12:00:00",
+  "dataHoraFim": "2026-12-11T11:00:00",
+  "finalidade": "",
+  "salaId": 1
+}
+
+### 6. Listar reservas (com e sem filtros)
+GET {{host}}/reservas
+Authorization: {{auth}}
+
+###
+GET {{host}}/reservas?salaId=1
+Authorization: {{auth}}
+
+###
+GET {{host}}/reservas?status=AGENDADA
+Authorization: {{auth}}
+
+###
+GET {{host}}/reservas?salaId=1&status=AGENDADA
+Authorization: {{auth}}
+
+### Status inválido -> 400
+GET {{host}}/reservas?status=XYZ
+Authorization: {{auth}}
+
+### 7. Buscar reserva por id
+GET {{host}}/reservas/1
+Authorization: {{auth}}
+
+### 8. Atualizar reserva (a própria reserva não conta como conflito)
+PUT {{host}}/reservas/1
+Authorization: {{auth}}
+Content-Type: application/json
+
+{
+  "responsavel": "Maria da Silva",
+  "emailResponsavel": "maria.silva@email.com",
+  "quantidadeParticipantes": 8,
+  "dataHoraInicio": "2026-12-10T13:00:00",
+  "dataHoraFim": "2026-12-10T15:00:00",
+  "finalidade": "Reunião de acompanhamento",
+  "salaId": 1
+}
+
+### 9. Cancelar reserva -> 200
+PATCH {{host}}/reservas/1/cancelamento
+Authorization: {{auth}}
+
+### Cancelar de novo -> 409
+PATCH {{host}}/reservas/1/cancelamento
+Authorization: {{auth}}
+
+### Depois de cancelada, o horário fica livre para outra reserva -> 201
+POST {{host}}/reservas
+Authorization: {{auth}}
+Content-Type: application/json
+
+{
+  "responsavel": "Carlos",
+  "emailResponsavel": "carlos@email.com",
+  "quantidadeParticipantes": 6,
+  "dataHoraInicio": "2026-12-10T13:00:00",
+  "dataHoraFim": "2026-12-10T15:00:00",
+  "finalidade": "Workshop",
+  "salaId": 1
+}
